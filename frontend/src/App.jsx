@@ -2,6 +2,7 @@ import React from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
+import LiveAlerts from "./components/LiveAlerts";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 import HomePage from "./pages/HomePage";
@@ -14,6 +15,7 @@ import ReceiptPage from "./pages/ReceiptPage";
 
 import CandidateProfilePage from "./pages/CandidateProfilePage";
 import CandidateApplicationsPage from "./pages/CandidateApplicationsPage";
+import CandidateNotificationsPage from "./pages/CandidateNotificationsPage";
 
 import MerchantDashboardPage from "./pages/MerchantDashboardPage";
 import MerchantQRPage from "./pages/MerchantQRPage";
@@ -31,8 +33,9 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen flex flex-col bg-slate-50">
+        <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
           <Navbar />
+          <LiveAlerts />
           <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
             <Routes>
               {/* Public Routes */}
@@ -43,6 +46,7 @@ export default function App() {
               <Route path="/jobs/:id" element={<JobDetailPage />} />
               <Route path="/pay" element={<PayPage />} />
               <Route path="/pay/:code" element={<PayPage />} />
+              <Route path="/receipt/:receiptNumber" element={<ReceiptPage />} />
               <Route path="/receipts/:receiptNumber" element={<ReceiptPage />} />
 
               {/* Candidate Routes */}
@@ -59,6 +63,14 @@ export default function App() {
                 element={
                   <ProtectedRoute roles={["candidate"]}>
                     <CandidateApplicationsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/candidate/notifications"
+                element={
+                  <ProtectedRoute roles={["candidate"]}>
+                    <CandidateNotificationsPage />
                   </ProtectedRoute>
                 }
               />
@@ -150,8 +162,8 @@ export default function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>
-          <footer className="no-print border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-400">
-            BizBridge MVP &bull; Unified Local Job Board &amp; Simulated QR Payments
+          <footer className="no-print border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 text-center text-xs text-slate-400">
+            BizBridge MVP &bull; Unified Job &amp; Internship Board + Live Merchant QR Soundbox
           </footer>
         </div>
       </BrowserRouter>

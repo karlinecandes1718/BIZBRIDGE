@@ -59,8 +59,10 @@ export default function MerchantApplicationsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Applicant Pipeline</h1>
-        <p className="text-sm text-slate-500">Review candidates who applied to your business and update their status.</p>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Applicant Pipeline</h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400">
+          Updating a status sends an instant live notification to the candidate.
+        </p>
       </div>
 
       <ErrorBanner error={error} onDismiss={() => setError("")} />
@@ -69,30 +71,34 @@ export default function MerchantApplicationsPage() {
         <EmptyState
           icon={Users}
           title="No applications received yet"
-          description="Once candidates apply to your active job postings, they will appear here."
+          description="Once candidates apply to your jobs or internships, they will appear here."
         />
       ) : (
         <div className="grid gap-4">
           {applications.map((app) => (
             <div
               key={app.application_id}
-              className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
             >
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-base font-bold text-slate-900">{app.candidate_name}</h3>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">{app.candidate_name}</h3>
                   <StatusBadge status={app.status} />
-                  <span className="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
-                    {app.job?.title}
+                  <span className="text-xs font-medium text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full">
+                    {app.job?.title} ({app.job?.job_type})
                   </span>
                 </div>
-                <p className="text-xs text-slate-600">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   {app.candidate_email} &bull; {app.candidate_phone || "No phone"} &bull;{" "}
-                  {app.candidate_location || "Location N/A"} &bull; Exp: {app.candidate_experience || "N/A"}
+                  {app.candidate_location || "Location N/A"} &bull; Level:{" "}
+                  {app.candidate_experience_level || "Fresher"} &bull; Seeking:{" "}
+                  {app.candidate_looking_for || "Both"}
                 </p>
-                <p className="text-xs text-slate-500">
-                  <span className="font-semibold text-slate-700">Education:</span> {app.candidate_education || "—"} &bull;{" "}
-                  <span className="font-semibold text-slate-700">Skills:</span> {app.candidate_skills || "—"}
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">Education:</span>{" "}
+                  {app.candidate_education || "—"} &bull;{" "}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">Skills:</span>{" "}
+                  {app.candidate_skills || "—"}
                 </p>
                 <div className="flex items-center gap-3 text-xs text-slate-400">
                   <span>Applied {formatDateTime(app.applied_at)}</span>
@@ -101,7 +107,7 @@ export default function MerchantApplicationsPage() {
                       href={`${API_BASE}${app.candidate_resume_path}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-indigo-600 font-semibold hover:underline"
+                      className="text-teal-600 font-semibold hover:underline"
                     >
                       View Resume PDF
                     </a>
@@ -115,7 +121,7 @@ export default function MerchantApplicationsPage() {
                   value={app.status}
                   disabled={updatingId === app.application_id}
                   onChange={(e) => handleStatusChange(app.application_id, e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none disabled:opacity-50"
+                  className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm font-medium disabled:opacity-50"
                 >
                   {STATUS_OPTIONS.map((opt) => (
                     <option key={opt} value={opt}>

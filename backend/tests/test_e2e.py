@@ -2,27 +2,26 @@ import os
 import tempfile
 import uuid
 
+# Force isolated temporary SQLite DB for tests before importing app
+_fd, _test_db_path = tempfile.mkstemp(suffix=".db")
+os.close(_fd)
+os.environ["DATABASE_URL"] = f"sqlite:///{_test_db_path}"
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 
 from app.auth import hash_password
-from app.database import Base, get_db
+from app.database import Base, SessionLocal, engine
 from app.main import app
 from app.models import User
 
 
 @pytest.fixture(scope="module")
 def client():
-    fd, db_path = tempfile.mkstemp(suffix=".db")
-    os.close(fd)
-    test_url = f"sqlite:///{db_path}"
-    test_engine = create_engine(test_url, connect_args={"check_same_thread": False})
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
-    Base.metadata.create_all(bind=test_engine)
+    Base.metadata.drop_all(bind=engine)
+    Base.metadata.create_all(bind=engine)
 
-    db = TestingSessionLocal()
+    db = SessionLocal()
     db.add(
         User(
             full_name="Test Admin",
@@ -35,20 +34,12 @@ def client():
     db.commit()
     db.close()
 
-    def override_get_db():
-        db_sess = TestingSessionLocal()
-        try:
-            yield db_sess
-        finally:
-            db_sess.close()
-
-    app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as c:
         yield c
-    app.dependency_overrides.clear()
-    test_engine.dispose()
-    if os.path.exists(db_path):
-        os.remove(db_path)
+
+    engine.dispose()
+    if os.path.exists(_test_db_path):
+        os.remove(_test_db_path)
 
 
 def test_full_upgraded_acceptance_checklist(client: TestClient):
@@ -136,7 +127,6 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
     assert cand_res.status_code == 201
     cand_token = cand_res.json()["access_token"]
 
-    # Apply blocked before completing profile
     assert client.post(f"/jobs/{intern_id}/apply", headers={"Authorization": f"Bearer {cand_token}"}).status_code == 400
 
     prof_res = client.put(
@@ -164,7 +154,6 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
     assert filtered_interns.json()[0]["job_id"] == intern_id
     assert filtered_interns.json()[0]["match_percentage"] == 67
 
-    # Apply + duplicate apply block
     apply_res = client.post(f"/jobs/{intern_id}/apply", headers={"Authorization": f"Bearer {cand_token}"})
     assert apply_res.status_code == 201
     app_id = apply_res.json()["application_id"]
@@ -187,7 +176,6 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
         assert ws_notif["type"] == "application_status"
         assert ws_notif["status"] == "Shortlisted"
 
-    # Candidate REST notifications & mark read
     notifs = client.get("/notifications", headers={"Authorization": f"Bearer {cand_token}"}).json()
     assert len(notifs) == 1
     assert notifs[0]["is_read"] is False
@@ -207,7 +195,6 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
         conn_msg = merch_ws.receive_json()
         assert conn_msg["type"] == "connected"
 
-        # Successful UPI payment
         idem_1 = f"idem-{uuid.uuid4()}"
         pay_ok = client.post(
             f"/pay/{payment_code}",
@@ -233,7 +220,6 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
         assert ws_pay["today_count"] == 1
         assert ws_pay["today_total"] == 250.0
 
-        # Double submit blocked (409)
         assert (
             client.post(
                 f"/pay/{payment_code}",
@@ -260,11 +246,10 @@ def test_full_upgraded_acceptance_checklist(client: TestClient):
     assert dash["today_payments_count"] == 1
     assert dash["today_payments_total"] == 250.0
 
-    # Public receipt page API
     rcpt = client.get(f"/receipts/{receipt_num}")
     assert rcpt.status_code == 200
     assert len(rcpt.json()["active_jobs"]) == 2
 
-    # RBAC check: candidate cannot hit merchant or admin
+    # RBAC checks
     assert client.get("/merchant/dashboard", headers={"Authorization": f"Bearer {cand_token}"}).status_code == 403
     assert client.get("/admin/stats", headers={"Authorization": f"Bearer {cand_token}"}).status_code == 403
