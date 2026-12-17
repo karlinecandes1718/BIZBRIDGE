@@ -183,10 +183,12 @@ export default function MerchantDashboardPage() {
 
           <button
             type="button"
-            onClick={() => {
-              if (!soundEnabled) enableSoundbox();
-              else {
-                playChaChing(volume);
+            onClick={async () => {
+              if (!soundEnabled) {
+                await enableSoundbox();
+                setTimeout(() => speakPaymentAlert(250, voiceLang, volume), 320);
+              } else {
+                await playChaChing(volume);
                 setTimeout(() => speakPaymentAlert(250, voiceLang, volume), 320);
               }
             }}

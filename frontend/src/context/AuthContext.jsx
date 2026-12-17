@@ -49,12 +49,28 @@ export function AuthProvider({ children }) {
     localStorage.setItem("bb_voice_lang", voiceLang);
   }, [soundEnabled, muted, volume, voiceLang]);
 
-  const enableSoundbox = () => {
-    unlockSoundboxAudio();
+  // If sound was previously enabled, automatically resume AudioContext on first interaction after page reload
+  useEffect(() => {
+    if (!soundEnabled) return;
+    const resumeOnGesture = () => {
+      unlockSoundboxAudio();
+      window.removeEventListener("pointerdown", resumeOnGesture);
+      window.removeEventListener("keydown", resumeOnGesture);
+    };
+    window.addEventListener("pointerdown", resumeOnGesture, { passive: true });
+    window.addEventListener("keydown", resumeOnGesture, { passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", resumeOnGesture);
+      window.removeEventListener("keydown", resumeOnGesture);
+    };
+  }, [soundEnabled]);
+
+  const enableSoundbox = async () => {
+    await unlockSoundboxAudio();
     requestBrowserNotificationPermission();
     setSoundEnabled(true);
     setMuted(false);
-    playChaChing(volume);
+    await playChaChing(volume);
   };
 
   // Real-time Merchant Alerts & Candidate Notifications
