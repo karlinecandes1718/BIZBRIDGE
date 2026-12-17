@@ -1,104 +1,77 @@
 # BizBridge — Unified Small-Business Platform
 
-BizBridge combines a **Local Candidate Job Board** and **Merchant QR Payments** into a single web application with shared authentication, role-based access control, and a unified database.
-
-- **One Business Account:** Registering as a merchant automatically generates a unique payment code (`BB-1001`), downloadable/printable QR code (`BIZBRIDGE:BB-1001`), payment dashboard, and job recruiting tools.
-- **Public Checkout:** Customers scan or enter the merchant code to make simulated payments (`₹1`–`₹2,00,000`) with idempotency protection and instant receipts.
-- **Skill-Matched Hiring:** Candidates complete a profile, view skill-overlap match percentages on jobs, apply in one click, and track live application statuses.
+BizBridge combines a **Candidate Job & Internship Board** and **Real-Time Merchant QR Payments (with Soundbox Alerts)** into a single web app backed by Supabase PostgreSQL (or local SQLite).
 
 ---
 
-## Tech Stack
+## Key Features
 
-- **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.0, SQLite (PostgreSQL-ready via `DATABASE_URL`), PyJWT, bcrypt, `qrcode`
-- **Frontend:** React 18, Vite, React Router, Tailwind CSS v4, `qrcode.react`, Recharts, Lucide Icons
+- **Merchant Instant Soundbox Alerts (`/ws/merchant`):** Real-time WebSocket push within ~1 second when a customer pays — displays a green "₹X received" banner, plays a Web Audio API cha-ching chime, speaks the amount aloud (`English` or `Hindi`), updates the running counter, recent transactions, and 7-day Recharts bar chart live (with automatic reconnect + 5s polling fallback).
+- **Realistic Demo UPI & Card Checkout (`/pay`):** Tap any demo shop QR, enter a shop code (`BB-1001`), QR payload (`BIZBRIDGE:BB-1001`), or UPI ID (`sunrisecafe@bizpay`), use quick chips (`₹50`, `₹100`, `₹500`), pick UPI app (`GPay`/`PhonePe`/`Paytm`/`BHIM`) or Luhn-validated Card, enter a 6-digit masked PIN, and view confetti + UTR receipt. Amounts ending in `.99` or card `4000 0000 0000 0002` simulate payment failures.
+- **Internships & Salary Ranges for Freshers (`/jobs`):** Filter by `All | Internships | Fresher Jobs`, salary range sliders, location, role, and job type. Shows formatted ranges (`Stipend ₹8,000 - ₹10,000 / month · 3 months`), `New` badges, skill-match %, and one-click apply with live candidate status notifications (`/ws/candidate`).
+- **One Business Account & Role-Based Security:** bcrypt password hashing, JWT auth, strict backend role/ownership enforcement (`admin`, `merchant`, `candidate`), idempotent payments, and duplicate-application prevention.
 
 ---
 
-## Project Structure
+## Database Configuration
 
-```
-/backend
-  app/
-    main.py          # FastAPI entrypoint & CORS
-    config.py        # DATABASE_URL & JWT settings
-    database.py      # SQLAlchemy engine & session
-    models.py        # Users, Merchants, Candidates, Jobs, Applications, Transactions, Receipts
-    schemas.py       # Pydantic v2 validation schemas
-    auth.py          # bcrypt hashing, JWT tokens, role guards
-    utils.py         # Payment code, QR PNG, skill matching helpers
-    routers/         # auth, candidate, jobs, merchant, payments, admin
-  tests/
-    test_e2e.py      # End-to-end acceptance checklist tests
-  seed.py            # Seed initial admin, merchant, candidate, jobs, transactions
-  requirements.txt
-/frontend
-  src/
-    api.js
-    context/AuthContext.jsx
-    components/
-    pages/
-  package.json
-  vite.config.js
+Configured in `backend/.env` (using your **Supabase PostgreSQL** connection string) or SQLite fallback:
+
+```env
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-eu-central-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
 ---
 
-## Quick Start
+## Run Instructions (One Command Per Server)
 
-### 1. Backend Setup & Seed (from `backend/`)
+### 1. Backend (`http://127.0.0.1:8000`)
 
+First-time seed (already run against Supabase):
 ```powershell
 cd backend
-uv pip install -r requirements.txt --python .venv\Scripts\python.exe
 .venv\Scripts\python.exe seed.py
 ```
 
-*(If you aren't using `uv`, create a standard venv with `python -m venv .venv`, run `.venv\Scripts\pip install -r requirements.txt`, and run `.venv\Scripts\python seed.py`.)*
-
-Start the backend server (one command):
-
+Start backend server:
 ```powershell
-.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+cd backend
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-API docs are available at http://127.0.0.1:8000/docs
+### 2. Frontend (`http://127.0.0.1:5173`)
 
-### 2. Frontend Setup & Start (from `frontend/`)
-
+Start frontend dev server:
 ```powershell
 cd frontend
-npm install
-npm run dev
-```
-
-Open http://localhost:5173 in your browser.
-
----
-
-## PostgreSQL Support
-
-The SQLAlchemy models are database-agnostic. To switch from SQLite to PostgreSQL, install `psycopg2-binary` (or `psycopg`) and set the environment variable before starting the backend:
-
-```powershell
-$env:DATABASE_URL="postgresql://user:password@localhost:5432/bizbridge"
+npm run dev -- --host 127.0.0.1 --port 5173
 ```
 
 ---
 
 ## Seeded Demo Credentials
 
-| Role | Email | Password | Notes |
+| Role | Email | Password | Details |
 |---|---|---|---|
 | **Admin** | `admin@bb.com` | `admin123` | Platform overview, user suspend/restore, job moderation |
-| **Merchant** | `shop@bb.com` | `shop123` | **Sunrise Cafe** (`BB-1001`), 3 jobs, 3 transactions today |
-| **Candidate** | `ravi@bb.com` | `ravi123` | Complete profile, 1 application (`Under Review`) |
+| **Merchant** | `shop@bb.com` | `shop123` | **Sunrise Cafe** (`BB-1001`, `sunrisecafe@bizpay`), 2 jobs + 2 internships, 5 successful + 1 failed tx |
+| **Merchant 2** | `print@bb.com` | `print123` | **Metro Print Studio** (`BB-1002`), 1 job + 1 internship |
+| **Candidate** | `ravi@bb.com` | `ravi123` | Fresher looking for Internship, complete profile, 1 application + notification |
 
 ---
 
-## Running Automated Tests
+## 2-Minute Judge Demo Script (Two-Window Live Payment Moment)
 
-```powershell
-cd backend
-.venv\Scripts\python.exe -m pytest tests\test_e2e.py -v
-```
+1. **Window A — Merchant Dashboard (0:00–0:35):**
+   - Open `http://127.0.0.1:5173/login` and click **Merchant** (`shop@bb.com / shop123`) &rarr; Sign In.
+   - Click the pulsing green **"Turn on payment sound"** button on the dashboard (you will hear the test chime). Note the **"Live Updates On"** badge and today's current total.
+2. **Window B — Customer Realistic Pay Flow (0:35–1:15):**
+   - Open `http://127.0.0.1:5173/pay` in a second tab/window (no login required).
+   - Tap **Sunrise Cafe (`BB-1001`)** from the Demo Shop QRs (or enter `sunrisecafe@bizpay`).
+   - Tap the **₹100** chip, type your name (e.g., `Karan`), click **Choose Payment Method**, pick **Google Pay**, tap any 4–6 digits on the masked PIN pad, and click **Confirm & Pay**.
+   - **Watch Window A immediately:** within ~1 second, the green **"₹100.00 received"** banner slides in, the cha-ching chime + spoken voice announce `"Payment received. 100 rupees."`, and Today's total + 7-day bar chart update without refresh.
+   - On Window B's Receipt page, see the animated tick, confetti, UTR, WhatsApp share button, and **"This business is hiring!"** banner.
+   - *(Optional)* Repeat with amount `99.99` to show the red **"Payment Failed"** screen and verify it appears with a red badge without increasing today's totals.
+3. **Candidate Internships & Live Notification (1:15–2:00):**
+   - Log in as **Candidate** (`ravi@bb.com / ravi123`) &rarr; opens **Jobs & Internships** defaulted to **Internships** with stipend ranges, durations, and skill-match `%`. Apply to an internship.
+   - In Window A (Merchant), go to **Applications** and change Ravi's status to **Shortlisted** &rarr; Ravi instantly gets a live notification toast + bell badge update!
