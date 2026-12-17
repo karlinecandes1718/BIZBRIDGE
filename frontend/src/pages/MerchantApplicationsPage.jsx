@@ -1,0 +1,133 @@
+import React, { useEffect, useState } from "react";
+import { Users } from "lucide-react";
+import { API_BASE, apiRequest, formatDateTime } from "../api";
+import { EmptyState, ErrorBanner, LoadingState } from "../components/UIStates";
+import StatusBadge from "../components/StatusBadge";
+
+const STATUS_OPTIONS = [
+  "Applied",
+  "Under Review",
+  "Shortlisted",
+  "Interview Scheduled",
+  "Selected",
+  "Rejected",
+];
+
+export default function MerchantApplicationsPage() {
+  const [applications, setApplications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [updatingId, setUpdatingId] = useState(null);
+
+  const loadApplications = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await apiRequest("/merchant/applications");
+      setApplications(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadApplications();
+  }, []);
+
+  const handleStatusChange = async (applicationId, status) => {
+    setUpdatingId(applicationId);
+    setError("");
+    try {
+      const updated = await apiRequest(`/merchant/applications/${applicationId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setApplications((prev) =>
+        prev.map((a) => (a.application_id === applicationId ? { ...a, status: updated.status } : a))
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  if (loading) return <LoadingState message="Loading candidate applications..." />;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">Applicant Pipeline</h1>
+        <p className="text-sm text-slate-500">Review candidates who applied to your business and update their status.</p>
+      </div>
+
+      <ErrorBanner error={error} onDismiss={() => setError("")} />
+
+      {applications.length === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="No applications received yet"
+          description="Once candidates apply to your active job postings, they will appear here."
+        />
+      ) : (
+        <div className="grid gap-4">
+          {applications.map((app) => (
+            <div
+              key={app.application_id}
+              className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900">{app.candidate_name}</h3>
+                  <StatusBadge status={app.status} />
+                  <span className="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">
+                    {app.job?.title}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600">
+                  {app.candidate_email} &bull; {app.candidate_phone || "No phone"} &bull;{" "}
+                  {app.candidate_location || "Location N/A"} &bull; Exp: {app.candidate_experience || "N/A"}
+                </p>
+                <p className="text-xs text-slate-500">
+                  <span className="font-semibold text-slate-700">Education:</span> {app.candidate_education || "—"} &bull;{" "}
+                  <span className="font-semibold text-slate-700">Skills:</span> {app.candidate_skills || "—"}
+                </p>
+                <div className="flex items-center gap-3 text-xs text-slate-400">
+                  <span>Applied {formatDateTime(app.applied_at)}</span>
+                  {app.candidate_resume_path && (
+                    <a
+                      href={`${API_BASE}${app.candidate_resume_path}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-indigo-600 font-semibold hover:underline"
+                    >
+                      View Resume PDF
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <label className="text-xs font-semibold text-slate-500">Status:</label>
+                <select
+                  value={app.status}
+                  disabled={updatingId === app.application_id}
+                  onChange={(e) => handleStatusChange(app.application_id, e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none disabled:opacity-50"
+                >
+                  {STATUS_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
