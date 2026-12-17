@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.auth import require_roles
 from app.database import get_db
 from app.models import Application, Candidate, Job, Merchant, Transaction, User
+from app.routers.helpers import to_job_out
 from app.schemas import (
     AdminStatsOut,
     AdminUserOut,
@@ -109,12 +110,7 @@ def list_all_jobs(
         .group_by(Application.job_id)
         .all()
     )
-    results = []
-    for j in jobs:
-        out = JobOut.model_validate(j)
-        out.application_count = counts.get(j.job_id, 0)
-        results.append(out)
-    return results
+    return [to_job_out(j, application_count=counts.get(j.job_id, 0)) for j in jobs]
 
 
 @router.delete("/jobs/{job_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -152,14 +148,14 @@ def list_all_applications(
             status=a.status,
             applied_at=a.applied_at,
             created_at=a.created_at,
-            job=JobOut.model_validate(a.job) if a.job else None,
+            job=to_job_out(a.job) if a.job else None,
             candidate_name=a.candidate.user.full_name if a.candidate and a.candidate.user else None,
             candidate_email=a.candidate.user.email if a.candidate and a.candidate.user else None,
             candidate_phone=a.candidate.phone if a.candidate else None,
             candidate_location=a.candidate.location if a.candidate else None,
             candidate_education=a.candidate.education if a.candidate else None,
             candidate_skills=a.candidate.skills if a.candidate else None,
-            candidate_experience=a.candidate.experience if a.candidate else None,
+            candidate_experience_level=a.candidate.experience_level if a.candidate else None,
         )
         for a in apps
     ]
@@ -185,7 +181,10 @@ def list_all_transactions(
             amount=float(tx.amount),
             status=tx.status,
             payment_reference=tx.payment_reference,
-            customer_ref=tx.customer_ref,
+            utr_number=tx.utr_number,
+            payer_name=tx.payer_name,
+            payer_upi_id=tx.payer_upi_id,
+            payment_method=tx.payment_method,
             receipt_number=tx.receipt.receipt_number if tx.receipt else None,
             created_at=tx.created_at,
         )

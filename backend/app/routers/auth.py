@@ -12,7 +12,12 @@ from app.schemas import (
     TokenResponse,
     UserOut,
 )
-from app.utils import generate_payment_code, generate_qr_text, is_candidate_profile_complete
+from app.utils import (
+    generate_payment_code,
+    generate_qr_text,
+    generate_upi_id,
+    is_candidate_profile_complete,
+)
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -31,6 +36,7 @@ def build_user_out(user: User) -> UserOut:
             address=m.address,
             category=m.category,
             payment_code=m.payment_code,
+            upi_id=m.upi_id,
             qr_text=generate_qr_text(m.payment_code),
             created_at=m.created_at,
         )
@@ -43,7 +49,8 @@ def build_user_out(user: User) -> UserOut:
             location=c.location,
             education=c.education,
             skills=c.skills,
-            experience=c.experience,
+            experience_level=c.experience_level,
+            looking_for=c.looking_for,
             resume_path=c.resume_path,
             is_profile_complete=is_candidate_profile_complete(c),
             created_at=c.created_at,
@@ -95,6 +102,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
     if payload.role == "merchant":
         code = generate_payment_code(db)
+        upi_id = generate_upi_id(db, payload.business_name.strip())
         merchant = Merchant(
             user_id=user.user_id,
             business_name=payload.business_name.strip(),
@@ -103,6 +111,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
             address=payload.address.strip(),
             category=payload.category.strip(),
             payment_code=code,
+            upi_id=upi_id,
         )
         db.add(merchant)
     else:
@@ -112,7 +121,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
             location=payload.location.strip() if payload.location else None,
             education=payload.education.strip() if payload.education else None,
             skills=payload.skills.strip() if payload.skills else None,
-            experience=payload.experience.strip() if payload.experience else None,
+            experience_level=(payload.experience_level.value if payload.experience_level else "Fresher"),
+            looking_for=(payload.looking_for.value if payload.looking_for else "Both"),
         )
         db.add(candidate)
 

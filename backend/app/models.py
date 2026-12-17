@@ -33,6 +33,7 @@ class User(Base):
 
     merchant = relationship("Merchant", back_populates="user", uselist=False, cascade="all, delete-orphan")
     candidate = relationship("Candidate", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
 
 
 class Merchant(Base):
@@ -46,6 +47,7 @@ class Merchant(Base):
     address = Column(String(255), nullable=False)
     category = Column(String(80), nullable=False)
     payment_code = Column(String(32), unique=True, nullable=False, index=True)
+    upi_id = Column(String(120), unique=True, nullable=False, index=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="merchant")
@@ -62,7 +64,8 @@ class Candidate(Base):
     location = Column(String(120), nullable=True)
     education = Column(String(160), nullable=True)
     skills = Column(Text, nullable=True)
-    experience = Column(String(80), nullable=True)
+    experience_level = Column(String(32), default="Fresher", nullable=False)  # Fresher | 1-3 | 3+
+    looking_for = Column(String(32), default="Both", nullable=False)  # Job | Internship | Both
     resume_path = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -80,10 +83,14 @@ class Job(Base):
     description = Column(Text, nullable=False)
     company = Column(String(160), nullable=False)
     location = Column(String(120), nullable=False, index=True)
-    salary = Column(String(80), nullable=False)
+    job_type = Column(String(32), default="Full-time", nullable=False, index=True)  # Full-time | Part-time | Internship
+    salary_min = Column(Integer, nullable=False, default=10000)
+    salary_max = Column(Integer, nullable=False, default=20000)
+    salary_period = Column(String(16), default="month", nullable=False)  # month | year
+    duration_months = Column(Integer, nullable=True)  # internships only (1-12)
+    fresher_friendly = Column(Boolean, default=True, nullable=False, index=True)
     experience = Column(String(80), nullable=False, index=True)
     required_skills = Column(Text, nullable=False)
-    employment_type = Column(String(60), nullable=False)
     status = Column(String(20), default="Active", nullable=False, index=True)  # Active | Closed
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -114,8 +121,11 @@ class Transaction(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     status = Column(String(20), default="Successful", nullable=False)  # Pending | Successful | Failed
     payment_reference = Column(String(64), unique=True, nullable=False, index=True)
+    utr_number = Column(String(24), nullable=False)
+    payer_name = Column(String(120), nullable=True)
+    payer_upi_id = Column(String(120), nullable=True)
+    payment_method = Column(String(20), default="UPI", nullable=False)  # UPI | Card
     idempotency_key = Column(String(128), unique=True, nullable=True, index=True)
-    customer_ref = Column(String(120), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     merchant = relationship("Merchant", back_populates="transactions")
@@ -132,3 +142,16 @@ class Receipt(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     transaction = relationship("Transaction", back_populates="receipt")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    notification_id = Column(Integer, primary_key=True, autoincrement=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
+    type = Column(String(60), nullable=False)
+    message = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    user = relationship("User", back_populates="notifications")
