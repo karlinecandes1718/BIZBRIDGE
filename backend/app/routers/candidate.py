@@ -8,12 +8,13 @@ from app.auth import require_roles
 from app.config import UPLOAD_DIR
 from app.database import get_db
 from app.models import Application, Candidate, User
-from app.schemas import ApplicationOut, CandidateOut, CandidateProfileUpdate, JobOut
+from app.routers.helpers import to_job_out
+from app.schemas import ApplicationOut, CandidateOut, CandidateProfileUpdate
 from app.utils import is_candidate_profile_complete
 
 router = APIRouter(prefix="/candidate", tags=["Candidate"])
 
-MAX_RESUME_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_RESUME_BYTES = 2 * 1024 * 1024
 
 
 def get_or_404_candidate(user: User, db: Session) -> Candidate:
@@ -23,24 +24,29 @@ def get_or_404_candidate(user: User, db: Session) -> Candidate:
     return candidate
 
 
+def _candidate_out(c: Candidate) -> CandidateOut:
+    return CandidateOut(
+        candidate_id=c.candidate_id,
+        user_id=c.user_id,
+        phone=c.phone,
+        location=c.location,
+        education=c.education,
+        skills=c.skills,
+        experience_level=c.experience_level,
+        looking_for=c.looking_for,
+        resume_path=c.resume_path,
+        is_profile_complete=is_candidate_profile_complete(c),
+        created_at=c.created_at,
+    )
+
+
 @router.get("/profile", response_model=CandidateOut)
 def get_profile(
     current_user: User = Depends(require_roles("candidate")),
     db: Session = Depends(get_db),
 ):
     candidate = get_or_404_candidate(current_user, db)
-    return CandidateOut(
-        candidate_id=candidate.candidate_id,
-        user_id=candidate.user_id,
-        phone=candidate.phone,
-        location=candidate.location,
-        education=candidate.education,
-        skills=candidate.skills,
-        experience=candidate.experience,
-        resume_path=candidate.resume_path,
-        is_profile_complete=is_candidate_profile_complete(candidate),
-        created_at=candidate.created_at,
-    )
+    return _candidate_out(candidate)
 
 
 @router.put("/profile", response_model=CandidateOut)
@@ -56,21 +62,11 @@ def update_profile(
     candidate.location = payload.location.strip()
     candidate.education = payload.education.strip()
     candidate.skills = payload.skills.strip()
-    candidate.experience = payload.experience.strip()
+    candidate.experience_level = payload.experience_level.value
+    candidate.looking_for = payload.looking_for.value
     db.commit()
     db.refresh(candidate)
-    return CandidateOut(
-        candidate_id=candidate.candidate_id,
-        user_id=candidate.user_id,
-        phone=candidate.phone,
-        location=candidate.location,
-        education=candidate.education,
-        skills=candidate.skills,
-        experience=candidate.experience,
-        resume_path=candidate.resume_path,
-        is_profile_complete=is_candidate_profile_complete(candidate),
-        created_at=candidate.created_at,
-    )
+    return _candidate_out(candidate)
 
 
 @router.post("/resume", response_model=CandidateOut)
@@ -95,18 +91,7 @@ async def upload_resume(
     candidate.resume_path = f"/uploads/{filename}"
     db.commit()
     db.refresh(candidate)
-    return CandidateOut(
-        candidate_id=candidate.candidate_id,
-        user_id=candidate.user_id,
-        phone=candidate.phone,
-        location=candidate.location,
-        education=candidate.education,
-        skills=candidate.skills,
-        experience=candidate.experience,
-        resume_path=candidate.resume_path,
-        is_profile_complete=is_candidate_profile_complete(candidate),
-        created_at=candidate.created_at,
-    )
+    return _candidate_out(candidate)
 
 
 @router.get("/applications", response_model=List[ApplicationOut])
@@ -124,7 +109,6 @@ def get_my_applications(
     )
     results = []
     for app in apps:
-        job_out = JobOut.model_validate(app.job) if app.job else None
         results.append(
             ApplicationOut(
                 application_id=app.application_id,
@@ -133,7 +117,7 @@ def get_my_applications(
                 status=app.status,
                 applied_at=app.applied_at,
                 created_at=app.created_at,
-                job=job_out,
+                job=to_job_out(app.job) if app.job else None,
             )
         )
     return results

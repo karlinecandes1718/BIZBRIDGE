@@ -12,7 +12,8 @@ export default function CandidateProfilePage() {
     location: "",
     education: "",
     skills: "",
-    experience: "0-1 years",
+    experience_level: "Fresher",
+    looking_for: "Both",
   });
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -32,7 +33,8 @@ export default function CandidateProfilePage() {
           location: data.location || "",
           education: data.education || "",
           skills: data.skills || "",
-          experience: data.experience || "0-1 years",
+          experience_level: data.experience_level || "Fresher",
+          looking_for: data.looking_for || "Both",
         });
       })
       .catch((err) => setError(err.message))
@@ -51,7 +53,7 @@ export default function CandidateProfilePage() {
       });
       setProfile(updated);
       await refreshUser();
-      setSuccess("Profile saved successfully! You can now apply to jobs.");
+      setSuccess("Profile saved! One-click apply and skill matching are enabled.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -92,8 +94,10 @@ export default function CandidateProfilePage() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Candidate Profile</h1>
-          <p className="text-sm text-slate-500">Keep your skills and details updated to unlock job matching.</p>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Candidate Profile</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Save your skills and preferences for one-click job and internship applications.
+          </p>
         </div>
         {profile?.is_profile_complete ? (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
@@ -114,71 +118,88 @@ export default function CandidateProfilePage() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+      <form
+        onSubmit={handleSave}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4"
+      >
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Full Name *</label>
             <input
               type="text"
               required
               value={form.full_name}
               onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Phone Number *</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Phone Number *</label>
             <input
               type="text"
               required
               value={form.phone}
               onChange={(e) => setForm({ ...form, phone: e.target.value })}
               placeholder="9876543210"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Location / City *</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Location *</label>
             <input
               type="text"
               required
               value={form.location}
               onChange={(e) => setForm({ ...form, location: e.target.value })}
-              placeholder="e.g. Bengaluru"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              placeholder="Bengaluru"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Experience *</label>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
+              Experience Level *
+            </label>
             <select
-              value={form.experience}
-              onChange={(e) => setForm({ ...form, experience: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              value={form.experience_level}
+              onChange={(e) => setForm({ ...form, experience_level: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
             >
-              <option value="0-1 years">0-1 years</option>
-              <option value="1-3 years">1-3 years</option>
-              <option value="3+ years">3+ years</option>
+              <option value="Fresher">Fresher</option>
+              <option value="1-3">1-3 years</option>
+              <option value="3+">3+ years</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Looking For *</label>
+            <select
+              value={form.looking_for}
+              onChange={(e) => setForm({ ...form, looking_for: e.target.value })}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
+            >
+              <option value="Internship">Internship</option>
+              <option value="Job">Job</option>
+              <option value="Both">Both</option>
             </select>
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">Education *</label>
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">Education *</label>
           <input
             type="text"
             required
             value={form.education}
             onChange={(e) => setForm({ ...form, education: e.target.value })}
             placeholder="e.g. B.Com, Bangalore University"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 mb-1">
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1">
             Skills (comma-separated) *
           </label>
           <textarea
@@ -186,27 +207,25 @@ export default function CandidateProfilePage() {
             required
             value={form.skills}
             onChange={(e) => setForm({ ...form, skills: e.target.value })}
-            placeholder="e.g. Coffee Making, POS Billing, Customer Service, Inventory"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            placeholder="e.g. Inventory, Basic Excel, Customer Service, Canva"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-white text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"
           />
-          <p className="text-xs text-slate-400 mt-1">Used to calculate your Match % on job listings.</p>
         </div>
 
         <button
           type="submit"
           disabled={saving}
-          className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2"
+          className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2"
         >
           {saving && <Loader2 className="w-4 h-4 animate-spin" />}
           {saving ? "Saving..." : "Save Profile"}
         </button>
       </form>
 
-      {/* Optional Resume Upload */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 font-semibold text-slate-900 text-sm">
-            <FileText className="w-4 h-4 text-indigo-600" />
+          <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-white text-sm">
+            <FileText className="w-4 h-4 text-teal-600" />
             Resume PDF (optional, max 2 MB)
           </div>
           {profile?.resume_path ? (
@@ -214,16 +233,16 @@ export default function CandidateProfilePage() {
               href={`${API_BASE}${profile.resume_path}`}
               target="_blank"
               rel="noreferrer"
-              className="text-xs font-medium text-indigo-600 hover:underline block"
+              className="text-xs font-medium text-teal-600 hover:underline block"
             >
               View uploaded resume &rarr;
             </a>
           ) : (
-            <p className="text-xs text-slate-500">No resume uploaded yet.</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">No resume uploaded yet.</p>
           )}
         </div>
 
-        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shrink-0">
+        <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0">
           {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
           {uploading ? "Uploading..." : "Upload PDF"}
           <input type="file" accept="application/pdf,.pdf" onChange={handleResumeUpload} className="hidden" />

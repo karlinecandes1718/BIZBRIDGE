@@ -7,22 +7,11 @@ from sqlalchemy.orm import Session
 from app.auth import get_optional_user, require_roles
 from app.database import get_db
 from app.models import Application, Candidate, Job, User
+from app.routers.helpers import to_job_out
 from app.schemas import ApplicationOut, JobOut
-from app.utils import compute_skill_match, is_candidate_profile_complete
+from app.utils import is_candidate_profile_complete
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
-
-
-def enrich_job(
-    job: Job,
-    candidate: Optional[Candidate] = None,
-    applied_job_ids: Optional[set] = None,
-) -> JobOut:
-    out = JobOut.model_validate(job)
-    if candidate:
-        out.match_percentage = compute_skill_match(candidate.skills, job.required_skills)
-        out.has_applied = job.job_id in (applied_job_ids or set())
-    return out
 
 
 @router.get("", response_model=List[JobOut])
@@ -31,6 +20,11 @@ def list_jobs(
     location: Optional[str] = Query(None),
     role: Optional[str] = Query(None),
     experience: Optional[str] = Query(None),
+    job_type: Optional[str] = Query(None),
+    fresher_friendly: Optional[bool] = Query(None),
+    salary_min: Optional[int] = Query(None),
+    salary_max: Optional[int] = Query(None),
+    sort: Optional[str] = Query(None),  # best_match | newest | salary_high
     current_user: Optional[User] = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
@@ -53,6 +47,14 @@ def list_jobs(
         query = query.filter(Job.role_category.ilike(f"%{role.strip()}%"))
     if experience and experience.strip():
         query = query.filter(Job.experience.ilike(f"%{experience.strip()}%"))
+    if job_type and job_type.strip() and job_type.strip().lower() != "all":
+        query = query.filter(Job.job_type == job_type.strip())
+    if fresher_friendly is True:
+        query = query.filter(Job.fresher_friendly.is_(True))
+    if salary_min is not None:
+        query = query.filter(Job.salary_max >= salary_min)
+    if salary_max is not None:
+        query = query.filter(Job.salary_min <= salary_max)
 
     jobs = query.order_by(Job.created_at.desc()).all()
 
@@ -68,12 +70,19 @@ def list_jobs(
                 .all()
             }
 
-    enriched = [enrich_job(j, candidate, applied_job_ids) for j in jobs]
-    if candidate:
+    enriched = [to_job_out(j, candidate, applied_job_ids) for j in jobs]
+
+    effective_sort = sort or ("best_match" if candidate else "newest")
+    if effective_sort == "salary_high":
+        enriched.sort(key=lambda item: item.salary_max, reverse=True)
+    elif effective_sort == "best_match" and candidate:
         enriched.sort(
             key=lambda item: (item.match_percentage if item.match_percentage is not None else -1),
             reverse=True,
         )
+    else:
+        enriched.sort(key=lambda item: item.created_at, reverse=True)
+
     return enriched
 
 
@@ -100,7 +109,7 @@ def get_job(
             if exists:
                 applied_job_ids.add(job_id)
 
-    return enrich_job(job, candidate, applied_job_ids)
+    return to_job_out(job, candidate, applied_job_ids)
 
 
 @router.post("/{job_id}/apply", response_model=ApplicationOut, status_code=status.HTTP_201_CREATED)
@@ -119,7 +128,7 @@ def apply_to_job(
     if not is_candidate_profile_complete(candidate):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Please complete your candidate profile (phone, location, education, skills, experience) before applying",
+            detail="Please complete your candidate profile (phone, location, education, skills, experience level) before applying",
         )
 
     existing = (
@@ -128,10 +137,7 @@ def apply_to_job(
         .first()
     )
     if existing:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="You have already applied to this job",
-        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You have already applied to this job")
 
     application = Application(
         job_id=job_id,
@@ -149,5 +155,5 @@ def apply_to_job(
         status=application.status,
         applied_at=application.applied_at,
         created_at=application.created_at,
-        job=JobOut.model_validate(job),
+        job=to_job_out(job),
     )
